@@ -1,0 +1,13 @@
+node_modules/
+artifacts/
+cache/
+types/
+coverage/
+frontend/dist/
+frontend/src/generated/
+.DS_Store
+*.log
+.env
+
+# local-only: M3 report drafts, screenshots, generated PDFs
+report/
