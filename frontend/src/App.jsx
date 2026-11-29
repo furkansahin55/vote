@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  deployment,
+  iface,
+  IS_LOCAL_CHAIN,
+  localAccounts,
+  localSigner,
+  readContract,
+  readProvider,
+  walletSigner,
+  writeContract,
+} from "./lib/chain.js";
+import { explainError } from "./lib/errors.js";
+import { loadBallot } from "./lib/commitment.js";
+import Header from "./components/Header.jsx";
+import PhaseTrack from "./components/PhaseTrack.jsx";
+import VoterPanel from "./components/VoterPanel.jsx";
+import AdminPanel from "./components/AdminPanel.jsx";
+import Results from "./components/Results.jsx";
+import AuditLog from "./components/AuditLog.jsx";
+
+async function loadElection() {
+  const [phase, candidates, voterCount, totalCommits, totalReveals, admin] = await Promise.all([
+    readContract.phase(),
+    readContract.getCandidates(),
+    readContract.voterCount(),
+    readContract.totalCommits(),
+    readContract.totalReveals(),
+    readContract.admin(),
+  ]);
+  const results = phase === 0n ? null : (await readContract.getResults()).map(Number);
+
+  const [commits, reveals] = await Promise.all([
+    readContract.queryFilter("VoteCommitted", deployment.deployBlock),
+    readContract.queryFilter("VoteRevealed", deployment.deployBlock),
+  ]);
+
+  return {
+    phase: Number(phase),
+    candidates: [...candidates],
+    voterCount: Number(voterCount),
+    totalCommits: Number(totalCommits),
+    totalReveals: Number(totalReveals),
+    admin,
+    results,
+    commits: commits.map((e) => ({ voter: e.args.voter, commitment: e.args.commitment, block: e.blockNumber })),
+    reveals: reveals.map((e) => ({
+      voter: e.args.voter,
+      candidate: Number(e.args.candidate),
+      secret: e.args.secret,
+    })),
+  };
+}
+
+async function loadMe(account) {
+  const [isVoter, ballot] = await Promise.all([
+    readContract.isVoter(account),
+    readContract.ballots(account),
+  ]);
+  return {
+    isVoter,
+    committed: ballot.commitment !== "0x" + "0".repeat(64),
+    commitment: ballot.commitment,
+    revealed: ballot.revealed,
+  };
+}
+
+export default function App() {
+  const [election, setElection] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+
+  const [signer, setSigner] = useState(null);
+  const [account, setAccount] = useState(null);
+  const [mode, setMode] = useState(null); // "local" | "wallet"
+  const [locals, setLocals] = useState([]);
+  const [me, setMe] = useState(null);
+  const [ballot, setBallot] = useState(null);
+
+  const [busy, setBusy] = useState(null);
+  const [notice, setNotice] = useState(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setElection(await loadElection());
+      setLoadError(null);
+      if (account) setMe(await loadMe(account));
+    } catch (e) {
+      setLoadError(explainError(e, iface));
+    }
+  }, [account]);
+
+  // Initial load + refresh on every new block.
+  useEffect(() => {
+    refresh();
+    const onBlock = () => refresh();
+    readProvider.on("block", onBlock);
+    return () => {
+      readProvider.off("block", onBlock);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (IS_LOCAL_CHAIN) localAccounts().then(setLocals).catch(() => setLocals([]));
+  }, []);
+
+  // Restore this voter's saved secret when the account changes.
+  useEffect(() => {
+    setBallot(account ? loadBallot(deployment.chainId, deployment.address, account) : null);
+    setNotice(null);
+  }, [account]);
+
+  // MetaMask account switch.
+  useEffect(() => {
+    if (mode !== "wallet" || !window.ethereum) return;
+    const onChange = async (accounts) => {
+      if (!accounts.length) return disconnect();
+      const s = await walletSigner();
+      setSigner(s);
+      setAccount(await s.getAddress());
+    };
+    window.ethereum.on("accountsChanged", onChange);
+    return () => window.ethereum.removeListener("accountsChanged", onChange);
+  }, [mode]);
+
+  async function connectWallet() {
+    try {
+      const s = await walletSigner();
+      setSigner(s);
+      setAccount(await s.getAddress());
+      setMode("wallet");
+    } catch (e) {
+      setNotice({ kind: "error", text: explainError(e, iface) });
+    }
+  }
+
+  async function connectLocal(address) {
+    if (!address) return disconnect();
+    setSigner(await localSigner(address));
+    setAccount(address);
+    setMode("local");
+  }
+
+  function disconnect() {
+    setSigner(null);
+    setAccount(null);
+    setMode(null);
+    setMe(null);
+  }
+
+  /** Send a transaction, wait for it, report the outcome in plain words. */
+  async function send(label, successText, fn) {
+    setBusy(label);
+    setNotice(null);
+    try {
+      const tx = await fn(writeContract(signer));
+      await tx.wait();
+      setNotice({ kind: "ok", text: successText });
+      await refresh();
+      return true;
+    } catch (e) {
+      setNotice({ kind: "error", text: explainError(e, iface) });
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const isAdmin = account && election && account.toLowerCase() === election.admin.toLowerCase();
+  const localLabel = locals.find((l) => l.address.toLowerCase() === account?.toLowerCase())?.label;
+
+  return (
+    <div className="page">
+      <Header
+        account={account}
+        mode={mode}
+        locals={locals}
+        localLabel={localLabel}
+        isAdmin={isAdmin}
+        me={me}
+        onConnectWallet={connectWallet}
+        onSelectLocal={connectLocal}
+        onDisconnect={disconnect}
+      />
+
+      {loadError && (
+        <div className="notice error" role="alert">
+          {loadError}
+        </div>
+      )}
+
+      {election && (
+        <main className="grid">
+          <section className="card span-2">
+            <PhaseTrack phase={election.phase} />
+            <dl className="stats">
+              <div>
+                <dt>Registered voters</dt>
+                <dd>{election.voterCount}</dd>
+              </div>
+              <div>
+                <dt>Sealed votes</dt>
+                <dd>{election.totalCommits}</dd>
+              </div>
+              <div>
+                <dt>Revealed</dt>
+                <dd>{election.totalReveals}</dd>
+              </div>
+            </dl>
+          </section>
+
+          {notice && (
+            <div className={`notice span-2 ${notice.kind}`} role="status">
+              {notice.text}
+            </div>
+          )}
+
+          {account ? (
+            <>
+              {isAdmin && (
+                <AdminPanel election={election} busy={busy} send={send} />
+              )}
+              {!isAdmin && (
+                <VoterPanel
+                  key={account}
+                  election={election}
+                  account={account}
+                  me={me}
+                  ballot={ballot}
+                  setBallot={setBallot}
+                  busy={busy}
+                  send={send}
+                  setNotice={setNotice}
+                />
+              )}
+            </>
+          ) : (
+            <section className="card">
+              <h2>Connect to take part</h2>
+              <p className="muted">
+                Voters and the administrator connect a wallet. Observers can follow the election
+                and verify every vote below without connecting.
+              </p>
+            </section>
+          )}
+
+          <Results election={election} />
+          <AuditLog election={election} />
+        </main>
+      )}
+
+      <footer className="footer muted">
+        Contract <code>{deployment.address}</code> · chain {deployment.chainId}
+      </footer>
+    </div>
+  );
+}
