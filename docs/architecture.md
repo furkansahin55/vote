@@ -62,7 +62,7 @@ sequenceDiagram
   participant Tree as deployment.json voterTree
   actor Observer
 
-  Admin->>Deploy: CANDIDATES, VOTERS or accounts #1-#3
+  Admin->>Deploy: CANDIDATES, VOTERS or accounts 1-3
   Deploy->>Deploy: buildVoterTree(voters)
   Deploy->>Node: deploy Voting(candidates, tree.root, voters.length)
   Node->>Voting: constructor stores merkleRoot and voterCount
@@ -151,11 +151,11 @@ transaction base for writes).
 | Operation | Time | Measured gas |
 | --- | --- | --- |
 | Create | O(C) | ~889k, independent of n (bench merkle deploy 889440–889464) |
-| Commit | O(log n) | ~72k + ~756 per proof element (n=3 commit 72329, proof length 2) |
+| Commit | O(log n) | ~70.8k + ~756 gas per proof element (n=3: 72,329 with 2 elements; n=2000: 79,136 with 11) |
 | Reveal | O(1) | revealVote median 99494 (`npm run gas`) |
 | Phase change | O(1) | startReveal 44706; finish 27651 |
 | Results | O(C) | getResults 32663 (view) |
-| Audit | O(events + n) | off-chain: rebuild the tree from the published list, then walk commit/reveal events |
+| Audit | O(events + n log n) | off-chain: rebuild the tree from the published list (`StandardMerkleTree.of` sorts the leaves), then walk commit/reveal events |
 
 ### M3 mapping design
 

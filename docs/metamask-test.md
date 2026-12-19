@@ -15,6 +15,6 @@ Run the app, then work through each row. Leave Result and Screenshot empty until
 | i. A wrong secret is rejected. | The page shows that the candidate and secret do not match the sealed vote. | | |
 | j. Cancelling in MetaMask shows "You cancelled the transaction". | The page shows "You cancelled the transaction in your wallet." | | |
 | k. Switching the MetaMask account mid-session: the page follows without a new prompt. | The header updates to the new account; MetaMask does not ask to connect again. | | |
-| l. Switching the MetaMask network: the wrong-network notice appears. | The page shows "Your wallet is on a different network. Switch to chain 31337 or reconnect." Writes stay blocked until reconnect. | | |
+| l. Switching the MetaMask network: the wrong-network notice appears. | The notice appears; after switching back to 31337, writes work again without reconnecting. | | |
 | m. Download the secret file, clear localStorage, upload the file, and reveal successfully. | After upload, reveal succeeds and the vote is counted. | | |
 | n. Restart the chain and redeploy: the nonce message appears, and voting works after clearing activity data. | The page shows the nonce / Clear activity tab data message; after clearing, a commit succeeds. | | |

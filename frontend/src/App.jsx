@@ -127,11 +127,17 @@ export default function App() {
     return () => window.ethereum.removeListener("accountsChanged", onChange);
   }, [mode]);
 
-  // MetaMask network switch.
+  // MetaMask network switch. Always rebuild the signer: a BrowserProvider
+  // created before the change throws "network changed" on the next write.
   useEffect(() => {
-    if (mode !== "wallet" || !window.ethereum) return;
-    const onChainChanged = (chainId) => {
-      if (Number(chainId) !== deployment.chainId) {
+    if (mode !== "wallet" || !window.ethereum || !account) return;
+    const onChainChanged = async (chainId) => {
+      const s = await connectedWalletSigner(account);
+      setSigner(s);
+      if (Number(chainId) === deployment.chainId) {
+        setWrongNetwork(false);
+        setNotice(null);
+      } else {
         setWrongNetwork(true);
         setNotice({
           kind: "error",
@@ -141,7 +147,7 @@ export default function App() {
     };
     window.ethereum.on("chainChanged", onChainChanged);
     return () => window.ethereum.removeListener("chainChanged", onChainChanged);
-  }, [mode]);
+  }, [mode, account]);
 
   async function connectWallet() {
     try {
