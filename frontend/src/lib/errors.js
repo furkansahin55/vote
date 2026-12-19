@@ -12,7 +12,7 @@ const MESSAGES = {
   CommitmentMismatch: "Rejected: the candidate and secret do not match the sealed vote.",
   ResultsHidden: "Results are hidden until the Commit phase ends.",
   NeedTwoCandidates: "An election needs at least two candidates.",
-  InvalidVoter: "The voter list contains an invalid or duplicate address.",
+  EmptyVoterList: "The voter list is empty.",
 };
 
 /** Find revert data anywhere inside a (possibly wallet-wrapped) error. */
@@ -44,6 +44,13 @@ export function explainError(err, iface) {
     }
   }
   if (name && MESSAGES[name]) return MESSAGES[name];
+
+  const walletText = [err?.message, err?.shortMessage, err?.info?.error?.message, err?.error?.message]
+    .filter(Boolean)
+    .join(" ");
+  if (/nonce too high|nonce has already been used/i.test(walletText)) {
+    return "Your wallet's transaction history is out of date because the local chain was restarted. In MetaMask: Settings → Advanced → Clear activity tab data.";
+  }
 
   if (err?.code === "NETWORK_ERROR" || /failed to fetch|ECONNREFUSED/i.test(err?.message ?? "")) {
     return "Cannot reach the blockchain node. Is `npx hardhat node` running?";

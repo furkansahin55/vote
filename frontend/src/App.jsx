@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  connectedWalletSigner,
   deployment,
   iface,
   IS_LOCAL_CHAIN,
@@ -12,6 +13,7 @@ import {
 } from "./lib/chain.js";
 import { explainError } from "./lib/errors.js";
 import { loadBallot } from "./lib/commitment.js";
+import { proofFor, voterTree } from "./lib/merkle.js";
 import Header from "./components/Header.jsx";
 import PhaseTrack from "./components/PhaseTrack.jsx";
 import VoterPanel from "./components/VoterPanel.jsx";
@@ -20,13 +22,14 @@ import Results from "./components/Results.jsx";
 import AuditLog from "./components/AuditLog.jsx";
 
 async function loadElection() {
-  const [phase, candidates, voterCount, totalCommits, totalReveals, admin] = await Promise.all([
+  const [phase, candidates, voterCount, totalCommits, totalReveals, admin, merkleRoot] = await Promise.all([
     readContract.phase(),
     readContract.getCandidates(),
     readContract.voterCount(),
     readContract.totalCommits(),
     readContract.totalReveals(),
     readContract.admin(),
+    readContract.merkleRoot(),
   ]);
   const results = phase === 0n ? null : (await readContract.getResults()).map(Number);
 
@@ -42,6 +45,7 @@ async function loadElection() {
     totalCommits: Number(totalCommits),
     totalReveals: Number(totalReveals),
     admin,
+    merkleRoot,
     results,
     commits: commits.map((e) => ({ voter: e.args.voter, commitment: e.args.commitment, block: e.blockNumber })),
     reveals: reveals.map((e) => ({
@@ -54,7 +58,7 @@ async function loadElection() {
 
 async function loadMe(account) {
   const [isVoter, ballot] = await Promise.all([
-    readContract.isVoter(account),
+    readContract.isVoter(account, proofFor(account)),
     readContract.ballots(account),
   ]);
   return {
@@ -78,6 +82,7 @@ export default function App() {
 
   const [busy, setBusy] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [wrongNetwork, setWrongNetwork] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -103,18 +108,18 @@ export default function App() {
     if (IS_LOCAL_CHAIN) localAccounts().then(setLocals).catch(() => setLocals([]));
   }, []);
 
-  // Restore this voter's saved secret when the account changes.
+  // Restore this voter's saved secret when the account or mode changes.
   useEffect(() => {
     setBallot(account ? loadBallot(deployment.chainId, deployment.address, account) : null);
     setNotice(null);
-  }, [account]);
+  }, [account, mode]);
 
   // MetaMask account switch.
   useEffect(() => {
     if (mode !== "wallet" || !window.ethereum) return;
     const onChange = async (accounts) => {
       if (!accounts.length) return disconnect();
-      const s = await walletSigner();
+      const s = await connectedWalletSigner(accounts[0]);
       setSigner(s);
       setAccount(await s.getAddress());
     };
@@ -122,12 +127,35 @@ export default function App() {
     return () => window.ethereum.removeListener("accountsChanged", onChange);
   }, [mode]);
 
+  // MetaMask network switch. Always rebuild the signer: a BrowserProvider
+  // created before the change throws "network changed" on the next write.
+  useEffect(() => {
+    if (mode !== "wallet" || !window.ethereum || !account) return;
+    const onChainChanged = async (chainId) => {
+      const s = await connectedWalletSigner(account);
+      setSigner(s);
+      if (Number(chainId) === deployment.chainId) {
+        setWrongNetwork(false);
+        setNotice(null);
+      } else {
+        setWrongNetwork(true);
+        setNotice({
+          kind: "error",
+          text: `Your wallet is on a different network. Switch to chain ${deployment.chainId} or reconnect.`,
+        });
+      }
+    };
+    window.ethereum.on("chainChanged", onChainChanged);
+    return () => window.ethereum.removeListener("chainChanged", onChainChanged);
+  }, [mode, account]);
+
   async function connectWallet() {
     try {
       const s = await walletSigner();
       setSigner(s);
       setAccount(await s.getAddress());
       setMode("wallet");
+      setWrongNetwork(false);
     } catch (e) {
       setNotice({ kind: "error", text: explainError(e, iface) });
     }
@@ -138,6 +166,7 @@ export default function App() {
     setSigner(await localSigner(address));
     setAccount(address);
     setMode("local");
+    setWrongNetwork(false);
   }
 
   function disconnect() {
@@ -145,10 +174,18 @@ export default function App() {
     setAccount(null);
     setMode(null);
     setMe(null);
+    setWrongNetwork(false);
   }
 
   /** Send a transaction, wait for it, report the outcome in plain words. */
   async function send(label, successText, fn) {
+    if (wrongNetwork) {
+      setNotice({
+        kind: "error",
+        text: `Your wallet is on a different network. Switch to chain ${deployment.chainId} or reconnect.`,
+      });
+      return false;
+    }
     setBusy(label);
     setNotice(null);
     try {
@@ -181,6 +218,12 @@ export default function App() {
         onSelectLocal={connectLocal}
         onDisconnect={disconnect}
       />
+
+      {!voterTree && (
+        <div className="notice error" role="alert">
+          This deployment has no voter list. Run npm run deploy again.
+        </div>
+      )}
 
       {loadError && (
         <div className="notice error" role="alert">
@@ -221,7 +264,7 @@ export default function App() {
               )}
               {!isAdmin && (
                 <VoterPanel
-                  key={account}
+                  key={`${mode}:${account}`}
                   election={election}
                   account={account}
                   me={me}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
+import {MerkleProof} from "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
+
 /// @title Commit-reveal voting for a single election
 /// @notice One deployment = one election. Votes stay hidden as hashes during
 ///         the Commit phase and are counted when voters reveal them.
@@ -22,10 +24,10 @@ contract Voting {
     string[] private candidates;
     uint256[] private voteCounts;
 
-    mapping(address => bool) private voters;
+    bytes32 public immutable merkleRoot;
     mapping(address => Ballot) public ballots;
 
-    uint256 public voterCount;
+    uint256 public immutable voterCount;
     uint256 public totalCommits;
     uint256 public totalReveals;
 
@@ -44,7 +46,7 @@ contract Voting {
     error CommitmentMismatch();
     error ResultsHidden();
     error NeedTwoCandidates();
-    error InvalidVoter(address voter);
+    error EmptyVoterList();
 
     modifier onlyAdmin() {
         if (msg.sender != admin) revert NotAdmin();
@@ -57,23 +59,20 @@ contract Voting {
     }
 
     /// @param candidateNames fixed list of candidates (at least two)
-    /// @param voterList whitelist of addresses allowed to vote (no duplicates)
-    constructor(string[] memory candidateNames, address[] memory voterList) {
+    /// @param root Merkle root of the voter whitelist
+    /// @param numVoters number of addresses in the published voter list
+    constructor(string[] memory candidateNames, bytes32 root, uint256 numVoters) {
         if (candidateNames.length < 2) revert NeedTwoCandidates();
+        if (root == bytes32(0) || numVoters == 0) revert EmptyVoterList();
 
         admin = msg.sender;
+        merkleRoot = root;
+        voterCount = numVoters;
 
         for (uint256 i = 0; i < candidateNames.length; i++) {
             candidates.push(candidateNames[i]);
             voteCounts.push(0);
         }
-
-        for (uint256 i = 0; i < voterList.length; i++) {
-            address v = voterList[i];
-            if (v == address(0) || voters[v]) revert InvalidVoter(v);
-            voters[v] = true;
-        }
-        voterCount = voterList.length;
 
         emit PhaseChanged(Phase.Commit);
     }
@@ -83,8 +82,8 @@ contract Voting {
     // ------------------------------------------------------------------
 
     /// @notice Store a hidden vote: keccak256(abi.encodePacked(candidate, secret, msg.sender))
-    function commitVote(bytes32 commitment) external inPhase(Phase.Commit) {
-        if (!voters[msg.sender]) revert NotRegistered();
+    function commitVote(bytes32 commitment, bytes32[] calldata proof) external inPhase(Phase.Commit) {
+        if (!_isVoter(msg.sender, proof)) revert NotRegistered();
         if (commitment == bytes32(0)) revert EmptyCommitment();
 
         Ballot storage ballot = ballots[msg.sender];
@@ -140,9 +139,16 @@ contract Voting {
         return keccak256(abi.encodePacked(candidate, secret, voter));
     }
 
-    /// @notice True if the address is on the voter whitelist.
-    function isVoter(address account) external view returns (bool) {
-        return voters[account];
+    /// @notice True if the proof shows the address is on the voter whitelist.
+    function isVoter(address account, bytes32[] calldata proof) external view returns (bool) {
+        return _isVoter(account, proof);
+    }
+
+    /// @dev Leaf format of OpenZeppelin StandardMerkleTree for type ["address"]:
+    ///      double-hashed to prevent second-preimage attacks.
+    function _isVoter(address account, bytes32[] calldata proof) private view returns (bool) {
+        bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(account))));
+        return MerkleProof.verifyCalldata(proof, merkleRoot, leaf);
     }
 
     function getCandidates() external view returns (string[] memory) {

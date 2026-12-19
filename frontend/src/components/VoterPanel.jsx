@@ -7,6 +7,7 @@ import {
   parseBallotFile,
   saveBallot,
 } from "../lib/commitment.js";
+import { proofFor } from "../lib/merkle.js";
 
 export default function VoterPanel({ election, account, me, ballot, setBallot, busy, send, setNotice }) {
   const [choice, setChoice] = useState(null);
@@ -29,7 +30,7 @@ export default function VoterPanel({ election, account, me, ballot, setBallot, b
     const ok = await send(
       "commit",
       "Your vote is sealed. Only its hash is on the chain. Keep your secret file safe.",
-      (c) => c.commitVote(commitment),
+      (c) => c.commitVote(commitment, proofFor(account)),
     );
     // Store only after the contract accepted it, so a rejected attempt
     // never overwrites a valid saved secret.
@@ -176,7 +177,7 @@ function RejectionChecks({ phase, me, ballot, account, busy, send, reveal }) {
       label: "Try to vote a second time",
       run: () =>
         send("double", "Unexpected: second vote accepted.", (c) =>
-          c.commitVote(computeCommitment(0, newSecret(), account)),
+          c.commitVote(computeCommitment(0, newSecret(), account), proofFor(account)),
         ),
     });
   }
