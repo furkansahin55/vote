@@ -12,7 +12,7 @@ import {
 } from "./lib/chain.js";
 import { explainError } from "./lib/errors.js";
 import { loadBallot } from "./lib/commitment.js";
-import { proofFor } from "./lib/merkle.js";
+import { proofFor, voterTree } from "./lib/merkle.js";
 import Header from "./components/Header.jsx";
 import PhaseTrack from "./components/PhaseTrack.jsx";
 import VoterPanel from "./components/VoterPanel.jsx";
@@ -184,6 +184,12 @@ export default function App() {
         onSelectLocal={connectLocal}
         onDisconnect={disconnect}
       />
+
+      {!voterTree && (
+        <div className="notice error" role="alert">
+          This deployment has no voter list. Run npm run deploy again.
+        </div>
+      )}
 
       {loadError && (
         <div className="notice error" role="alert">

@@ -27,7 +27,24 @@ function mappingFailureLabel(err) {
   return message;
 }
 
+function mappingNotes(errorsByN) {
+  const notes = [];
+  const n1000 = errorsByN[1000] ?? "";
+  const n2000 = errorsByN[2000] ?? "";
+  if (/ran out of gas|EIP-7825|16777216|16,777,216/i.test(n1000)) {
+    notes.push("n = 1000 hits the EIP-7825 per-transaction gas cap (16,777,216).");
+  }
+  if (/initcode size limit/i.test(n2000)) {
+    notes.push(
+      "n = 2000 hits the EIP-3860 initcode size limit (49,152 bytes), because the constructor arguments alone are 2000 × 32 bytes.",
+    );
+  }
+  notes.push("The labels are derived from the error message.");
+  return notes;
+}
+
 const rows = [];
+const mappingDeployErrors = {};
 
 for (const n of SIZES) {
   const list = Array.from({ length: n - 1 }, () => ethers.Wallet.createRandom().address);
@@ -54,7 +71,9 @@ for (const n of SIZES) {
     ).toString();
   } catch (err) {
     const message = err?.shortMessage ?? err?.message ?? String(err);
-    console.error(`mapping deploy failed at n=${n}: ${message}`);
+    const raw = err?.message ?? String(err);
+    console.error(`mapping deploy failed at n=${n}: ${raw}`);
+    mappingDeployErrors[n] = raw;
     if (!row["mapping deploy"]) {
       row["mapping deploy"] = mappingFailureLabel(err);
       row["mapping commit"] = "n/a (no deployment)";
@@ -135,6 +154,9 @@ ${body}
 Approximate cost: mapping deploy ~${perVoter ?? "n/a"} gas per extra voter; Merkle commit ~${perProof} gas per extra proof element.
 Maximum mapping voter count: floor((${TX_GAS_CAP} - ${baseDeploy ?? "n/a"}) / ${perVoter ?? "n/a"}) = ${maxMappingVoters}.
 Merkle deploy cost does not depend on n.
+
+Notes
+${mappingNotes(mappingDeployErrors).map((note) => `- ${note}`).join("\n")}
 `;
 
 await mkdir(new URL("../docs/", import.meta.url), { recursive: true });

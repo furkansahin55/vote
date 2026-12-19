@@ -108,3 +108,10 @@ errors into plain-English messages.
 - the M2 invariant `sum(votes) == reveals ≤ commits ≤ registered voters`, checked after each step
 - hash compatibility: contract hash == the frontend's (ethers) hash
 - Merkle whitelist: empty proof, copied proof, tampered proof, another voter's proof, a proof from a different election, a 256-entry tree, and JS/contract proof compatibility
+
+## Limitations
+
+- Secrecy holds only while voting is open. After the Reveal phase, each revealed choice is public.
+- An unrevealed vote is not counted.
+- The admin is trusted for the voter list and phase changes.
+- `voterCount` is supplied by the admin at deployment, so `commits ≤ voters` relies on the admin publishing a list of that length. The audit trail checks this.

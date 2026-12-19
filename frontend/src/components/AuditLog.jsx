@@ -1,6 +1,6 @@
 import { short } from "../lib/chain.js";
 import { computeCommitment } from "../lib/commitment.js";
-import { recomputeRoot, voterList } from "../lib/merkle.js";
+import { recomputedRoot, voterList } from "../lib/merkle.js";
 
 /**
  * Observer view: rebuilt only from public contract events. For each revealed
@@ -9,7 +9,7 @@ import { recomputeRoot, voterList } from "../lib/merkle.js";
 export default function AuditLog({ election }) {
   const { commits, reveals, candidates, results, merkleRoot, voterCount } = election;
   const published = voterList();
-  const rootMatches = recomputeRoot() === merkleRoot;
+  const rootMatches = recomputedRoot === merkleRoot;
   const countMatches = published.length === voterCount;
   const revealByVoter = new Map(reveals.map((r) => [r.voter.toLowerCase(), r]));
 
