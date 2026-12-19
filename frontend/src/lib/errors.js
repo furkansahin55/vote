@@ -12,7 +12,7 @@ const MESSAGES = {
   CommitmentMismatch: "Rejected: the candidate and secret do not match the sealed vote.",
   ResultsHidden: "Results are hidden until the Commit phase ends.",
   NeedTwoCandidates: "An election needs at least two candidates.",
-  InvalidVoter: "The voter list contains an invalid or duplicate address.",
+  EmptyVoterList: "The voter list is empty.",
 };
 
 /** Find revert data anywhere inside a (possibly wallet-wrapped) error. */

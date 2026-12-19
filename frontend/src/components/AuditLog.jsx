@@ -1,12 +1,16 @@
 import { short } from "../lib/chain.js";
 import { computeCommitment } from "../lib/commitment.js";
+import { recomputeRoot, voterList } from "../lib/merkle.js";
 
 /**
  * Observer view: rebuilt only from public contract events. For each revealed
  * vote the page re-computes the hash and checks it against the commitment.
  */
 export default function AuditLog({ election }) {
-  const { commits, reveals, candidates, results } = election;
+  const { commits, reveals, candidates, results, merkleRoot, voterCount } = election;
+  const published = voterList();
+  const rootMatches = recomputeRoot() === merkleRoot;
+  const countMatches = published.length === voterCount;
   const revealByVoter = new Map(reveals.map((r) => [r.voter.toLowerCase(), r]));
 
   const rows = commits.map((c) => {
@@ -28,6 +32,18 @@ export default function AuditLog({ election }) {
       <h2>Public audit trail</h2>
       <p className="muted small">
         Built from on-chain events only. Anyone can repeat this check without a wallet.
+      </p>
+
+      <p className="muted small">Voter list</p>
+      <p className={rootMatches ? "ok-text" : "err-text"}>
+        {rootMatches
+          ? "✓ The published voter list rebuilds to the on-chain Merkle root."
+          : "✗ The published voter list does not rebuild to the on-chain Merkle root."}
+      </p>
+      <p className={countMatches ? "ok-text" : "err-text"}>
+        {countMatches
+          ? "✓ The published voter list length matches the on-chain voter count."
+          : "✗ The published voter list length does not match the on-chain voter count."}
       </p>
 
       {rows.length === 0 ? (

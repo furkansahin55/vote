@@ -12,6 +12,7 @@ import {
 } from "./lib/chain.js";
 import { explainError } from "./lib/errors.js";
 import { loadBallot } from "./lib/commitment.js";
+import { proofFor } from "./lib/merkle.js";
 import Header from "./components/Header.jsx";
 import PhaseTrack from "./components/PhaseTrack.jsx";
 import VoterPanel from "./components/VoterPanel.jsx";
@@ -20,13 +21,14 @@ import Results from "./components/Results.jsx";
 import AuditLog from "./components/AuditLog.jsx";
 
 async function loadElection() {
-  const [phase, candidates, voterCount, totalCommits, totalReveals, admin] = await Promise.all([
+  const [phase, candidates, voterCount, totalCommits, totalReveals, admin, merkleRoot] = await Promise.all([
     readContract.phase(),
     readContract.getCandidates(),
     readContract.voterCount(),
     readContract.totalCommits(),
     readContract.totalReveals(),
     readContract.admin(),
+    readContract.merkleRoot(),
   ]);
   const results = phase === 0n ? null : (await readContract.getResults()).map(Number);
 
@@ -42,6 +44,7 @@ async function loadElection() {
     totalCommits: Number(totalCommits),
     totalReveals: Number(totalReveals),
     admin,
+    merkleRoot,
     results,
     commits: commits.map((e) => ({ voter: e.args.voter, commitment: e.args.commitment, block: e.blockNumber })),
     reveals: reveals.map((e) => ({
@@ -54,7 +57,7 @@ async function loadElection() {
 
 async function loadMe(account) {
   const [isVoter, ballot] = await Promise.all([
-    readContract.isVoter(account),
+    readContract.isVoter(account, proofFor(account)),
     readContract.ballots(account),
   ]);
   return {
