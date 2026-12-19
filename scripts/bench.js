@@ -4,6 +4,8 @@ import { buildVoterTree, proofFor } from "./lib/voterTree.js";
 
 const CANDIDATES = ["Alice", "Bob", "Carol"];
 const SIZES = [3, 50, 100, 200, 500, 1000, 2000];
+const TX_GAS_CAP = 16777216;
+const TX_GAS_CAP_LABEL = "exceeds tx gas cap (EIP-7825, 16,777,216)";
 
 const { ethers } = await network.create();
 const signers = await ethers.getSigners();
@@ -17,6 +19,12 @@ async function receiptGas(txPromise) {
   const tx = await txPromise;
   const receipt = await tx.wait();
   return receipt.gasUsed;
+}
+
+function mappingFailureLabel(err) {
+  const message = err?.shortMessage ?? err?.message ?? String(err);
+  if (/ran out of gas/i.test(message)) return TX_GAS_CAP_LABEL;
+  return message;
 }
 
 const rows = [];
@@ -44,9 +52,15 @@ for (const n of SIZES) {
     row["mapping commit"] = (
       await receiptGas(mapping.connect(voter).commitVote(randomCommitment()))
     ).toString();
-  } catch {
-    if (!row["mapping deploy"]) row["mapping deploy"] = "exceeds block gas limit";
-    if (!row["mapping commit"]) row["mapping commit"] = "exceeds block gas limit";
+  } catch (err) {
+    const message = err?.shortMessage ?? err?.message ?? String(err);
+    console.error(`mapping deploy failed at n=${n}: ${message}`);
+    if (!row["mapping deploy"]) {
+      row["mapping deploy"] = mappingFailureLabel(err);
+      row["mapping commit"] = "n/a (no deployment)";
+    } else if (!row["mapping commit"]) {
+      row["mapping commit"] = message;
+    }
   }
 
   const tree = buildVoterTree(list);
@@ -95,10 +109,16 @@ const lastMerkle = merklePoints[merklePoints.length - 1];
 const perVoter =
   firstMap && lastMap && lastMap.n !== firstMap.n
     ? Math.round((lastMap.gas - firstMap.gas) / (lastMap.n - firstMap.n))
-    : "n/a";
+    : null;
 const perProof =
   firstMerkle && lastMerkle && lastMerkle.proof !== firstMerkle.proof
     ? Math.round((lastMerkle.gas - firstMerkle.gas) / (lastMerkle.proof - firstMerkle.proof))
+    : "n/a";
+const baseDeploy =
+  firstMap && perVoter !== null ? firstMap.gas - firstMap.n * perVoter : null;
+const maxMappingVoters =
+  baseDeploy !== null && perVoter
+    ? Math.floor((TX_GAS_CAP - baseDeploy) / perVoter)
     : "n/a";
 
 const markdown = `# Gas: Merkle whitelist vs mapping whitelist
@@ -106,12 +126,15 @@ const markdown = `# Gas: Merkle whitelist vs mapping whitelist
 Measured with \`npm run bench\` on Hardhat's in-process network.
 Each row deploys one election with \`n\` voters and records one \`commitVote\` from a registered voter.
 Block gas limit: ${gasLimit}.
+Transaction gas cap (EIP-7825): ${TX_GAS_CAP}.
 
 ${header}
 ${sep}
 ${body}
 
-Approximate cost: mapping deploy ~${perVoter} gas per extra voter; Merkle commit ~${perProof} gas per extra proof element.
+Approximate cost: mapping deploy ~${perVoter ?? "n/a"} gas per extra voter; Merkle commit ~${perProof} gas per extra proof element.
+Maximum mapping voter count: floor((${TX_GAS_CAP} - ${baseDeploy ?? "n/a"}) / ${perVoter ?? "n/a"}) = ${maxMappingVoters}.
+Merkle deploy cost does not depend on n.
 `;
 
 await mkdir(new URL("../docs/", import.meta.url), { recursive: true });
