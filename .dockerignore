@@ -1,0 +1,12 @@
+node_modules
+frontend/node_modules
+artifacts
+cache
+types
+coverage
+frontend/dist
+frontend/src/generated
+.git
+.env
+*.log
+report/

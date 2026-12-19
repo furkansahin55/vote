@@ -1,0 +1,45 @@
+services:
+  chain:
+    build: .
+    image: sealed-vote
+    command: npx hardhat node --hostname 0.0.0.0
+    ports:
+      - "8545:8545"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8545',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})}).then(r=>r.json()).then(j=>{if(!j.result)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      retries: 30
+
+  deploy:
+    image: sealed-vote
+    command: npx hardhat run scripts/deploy.js --network localhost
+    environment:
+      - RPC_URL=http://chain:8545
+      - CANDIDATES
+      - VOTERS
+    depends_on:
+      chain:
+        condition: service_healthy
+    restart: "no"
+    volumes:
+      - generated:/app/frontend/src/generated
+
+  frontend:
+    image: sealed-vote
+    command: npm --prefix frontend run dev -- --host 0.0.0.0 --port 5173
+    ports:
+      - "5173:5173"
+    depends_on:
+      deploy:
+        condition: service_completed_successfully
+    volumes:
+      - generated:/app/frontend/src/generated
+
+volumes:
+  generated:

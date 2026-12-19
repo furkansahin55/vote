@@ -35,6 +35,21 @@ npm run gas             # same tests + gas usage table per function
 npm run bench           # mapping vs Merkle gas table; also writes docs/gas-merkle-vs-mapping.md
 ```
 
+### Run with Docker (one command)
+
+```bash
+docker compose up --build
+```
+
+This starts the chain, deploys the demo election and serves the page on
+[http://localhost:5173](http://localhost:5173). (`npm run docker` does the same.)
+
+The chain lives in memory. To start over: `docker compose down -v`, then
+`docker compose up --build` again. (`npm run docker:down` runs the down step.)
+
+Local test accounts and MetaMask work the same way as below: the browser talks
+to RPC `http://127.0.0.1:8545` on chain id 31337.
+
 ### Run the app (three terminals)
 
 ```bash
