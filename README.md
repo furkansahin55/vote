@@ -70,6 +70,8 @@ Custom voter list: `VOTERS="0x..,0x.." npm run deploy`.
 
 Gas comparison of the mapping and Merkle whitelists: `npm run bench` (results in [docs/gas-merkle-vs-mapping.md](docs/gas-merkle-vs-mapping.md)).
 
+Architecture (Merkle whitelist, Docker, MetaMask): [docs/architecture.md](docs/architecture.md).
+
 Restarting `npm run chain` wipes the chain. Run `npm run deploy` again afterwards.
 
 ### Choosing an account in the browser
