@@ -61,6 +61,11 @@ export async function walletSigner() {
   return provider.getSigner();
 }
 
+/** Signer for an account MetaMask already authorised. Does not request accounts. */
+export async function connectedWalletSigner(address) {
+  return new BrowserProvider(window.ethereum).getSigner(address);
+}
+
 export function writeContract(signer) {
   return new Contract(deployment.address, deployment.abi, signer);
 }
