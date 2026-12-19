@@ -9,10 +9,12 @@ complete election on a local chain (admin, 3 candidates, 3 voters) through all
 three phases, Commit → Reveal → Finished, with a browser UI and automated tests.
 
 ```
-contracts/Voting.sol      smart contract (commit-reveal, whitelist, phases)
-test/Voting.test.js       21 Hardhat tests (every rule + attack cases + invariant)
-scripts/deploy.js         deploys a demo election, writes address+ABI for the UI
-frontend/                 React + Vite + ethers.js single-page app
+contracts/Voting.sol           smart contract (commit-reveal, Merkle whitelist, phases)
+contracts/benchmark/           M3 mapping whitelist, kept only for gas comparison
+scripts/lib/voterTree.js       shared Merkle tree helper (tests, deploy, bench)
+test/Voting.test.js            29 Hardhat tests (every rule + attack cases + invariant)
+scripts/deploy.js              deploys a demo election, writes address+ABI+tree for the UI
+frontend/                      React + Vite + ethers.js single-page app
 ```
 
 ## Setup
@@ -28,8 +30,9 @@ npm run setup           # installs root (Hardhat) and frontend dependencies
 ### Run the tests
 
 ```bash
-npm test                # 21 tests
+npm test                # 29 tests
 npm run gas             # same tests + gas usage table per function
+npm run bench           # mapping vs Merkle gas table; also writes docs/gas-merkle-vs-mapping.md
 ```
 
 ### Run the app (three terminals)
@@ -47,6 +50,10 @@ npm run frontend
 ```
 
 Custom candidates: `CANDIDATES="Yes,No" npm run deploy`.
+
+Custom voter list: `VOTERS="0x..,0x.." npm run deploy`.
+
+Gas comparison of the mapping and Merkle whitelists: `npm run bench` (results in [docs/gas-merkle-vs-mapping.md](docs/gas-merkle-vs-mapping.md)).
 
 Restarting `npm run chain` wipes the chain. Run `npm run deploy` again afterwards.
 
@@ -78,6 +85,12 @@ The voter address inside the hash stops one voter from copying another's
 commitment or reveal transaction. The secret prevents guessing a vote by hashing every
 candidate.
 
+The contract stores only a Merkle root of the voter list, not one storage slot
+per voter. At commit the voter sends a Merkle proof. The leaf is always built
+from `msg.sender`, so copying another voter's proof fails. The full voter list
+and tree are published in `frontend/src/generated/deployment.json`, so anyone
+can rebuild the root and check it against the chain.
+
 Every rule is enforced by the contract with a custom error (`NotRegistered`,
 `AlreadyCommitted`, `WrongPhase`, `CommitmentMismatch`, …). The page turns these
 errors into plain-English messages.
@@ -86,7 +99,7 @@ errors into plain-English messages.
 
 `test/Voting.test.js` covers:
 
-- deployment: candidates, whitelist, admin; rejects <2 candidates, duplicate/zero voters
+- deployment: candidates, Merkle root, admin; rejects <2 candidates; `buildVoterTree` rejects duplicate/zero/empty lists; constructor rejects an empty voter list
 - the full M1 demo election, plus the case where some votes are never revealed
 - commit: unregistered address, double vote, empty commitment, wrong phase, event contents
 - reveal: wrong phase, wrong secret, different candidate, copied reveal from another
@@ -94,3 +107,4 @@ errors into plain-English messages.
 - phase control: only admin, phases only move forward
 - the M2 invariant `sum(votes) == reveals ≤ commits ≤ registered voters`, checked after each step
 - hash compatibility: contract hash == the frontend's (ethers) hash
+- Merkle whitelist: empty proof, copied proof, tampered proof, another voter's proof, a proof from a different election, a 256-entry tree, and JS/contract proof compatibility
