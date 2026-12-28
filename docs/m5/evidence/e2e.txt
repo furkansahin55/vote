@@ -1,0 +1,32 @@
+
+> sealed-vote@1.0.0 e2e
+> playwright test --trace off
+
+
+Running 23 tests using 1 worker
+
+  ok  1 [chromium] › e2e\election.spec.js:9:1 › full election: commit, reveal, finish, correct result and audit trail (2.7s)
+  ok  2 [chromium] › e2e\election.spec.js:31:1 › an address outside the voter list is rejected (429ms)
+  ok  3 [chromium] › e2e\election.spec.js:38:1 › a second vote is rejected (657ms)
+  ok  4 [chromium] › e2e\election.spec.js:45:1 › a reveal with a wrong secret is rejected, the right one still counts (1.0s)
+  ok  5 [chromium] › e2e\election.spec.js:55:1 › a selected candidate does not carry over to another account (M3 bug) (451ms)
+  ok  6 [chromium] › e2e\election.spec.js:63:1 › a vote that is not revealed is reported as not counted (1.6s)
+  ok  7 [chromium] › e2e\election.spec.js:74:1 › an observer without an account sees results and audit trail (1.1s)
+  ok  8 [chromium] › e2e\recovery.spec.js:30:1 › a lost secret is restored from the downloaded file and the vote counts (1.4s)
+  ok  9 [chromium] › e2e\recovery.spec.js:38:1 › a secret file for another voter or another election is rejected (1.1s)
+  ok 10 [chromium] › e2e\recovery.spec.js:47:1 › an unreachable node is explained when a voter sends a vote (442ms)
+  ok 11 [chromium] › e2e\recovery.spec.js:56:1 › D1: a file that is not a secret file gets one clear message (1.0s)
+  ok 12 [chromium] › e2e\recovery.spec.js:64:1 › D2: a file with a wrong secret is refused and the right file still works (1.1s)
+  ok 13 [chromium] › e2e\recovery.spec.js:76:1 › D2: a saved secret that does not match the sealed vote counts as missing (1.1s)
+  ok 14 [chromium] › e2e\recovery.spec.js:94:1 › D3: the secret survives closing the tab while the commit is pending (1.6s)
+  ok 15 [chromium] › e2e\recovery.spec.js:118:1 › D3: a rejected attempt never replaces the saved secret (1.3s)
+  ok 16 [chromium] › e2e\recovery.spec.js:130:1 › D4: a chain without the contract asks for a new deployment (371ms)
+  ok 17 [chromium] › e2e\recovery.spec.js:138:1 › D6: selecting an account while the node is down shows a message (287ms)
+  ok 18 [chromium] › e2e\wallet.spec.js:19:1 › a voter connects a wallet and commits (513ms)
+  ok 19 [chromium] › e2e\wallet.spec.js:25:1 › a transaction cancelled in the wallet is explained and can be repeated (554ms)
+  ok 20 [chromium] › e2e\wallet.spec.js:34:1 › a nonce error after a chain restart is explained (493ms)
+  ok 21 [chromium] › e2e\wallet.spec.js:40:1 › a wrong network blocks transactions until the wallet switches back (542ms)
+  ok 22 [chromium] › e2e\wallet.spec.js:54:1 › the page follows an account switch without a new connection prompt (480ms)
+  ok 23 [chromium] › e2e\wallet.spec.js:62:1 › D5: the network warning stays after an account switch (856ms)
+
+  23 passed (27.6s)

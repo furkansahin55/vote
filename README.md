@@ -4,15 +4,22 @@ Commit-reveal voting on Ethereum. Votes are submitted as hashes, so nobody can
 see a choice while voting is open. After voting closes, each voter reveals
 their choice and the contract checks it against the stored hash before counting.
 
-**M3 status:** working prototype of the first end-to-end feature slice: one
-complete election on a local chain (admin, 3 candidates, 3 voters) through all
-three phases, Commit → Reveal → Finished, with a browser UI and automated tests.
+**Status (M5):** one complete election on a local chain runs through all three
+phases, Commit → Reveal → Finished, with a Merkle voter list, a browser UI,
+MetaMask support and a one-command Docker setup. Contract, helper and browser
+tests cover it; results and how to repeat them are in [docs/m5](docs/m5/README.md).
 
 ```
 contracts/Voting.sol           smart contract (commit-reveal, Merkle whitelist, phases)
 contracts/benchmark/           M3 mapping whitelist, kept only for gas comparison
 scripts/lib/voterTree.js       shared Merkle tree helper (tests, deploy, bench)
-test/Voting.test.js            29 Hardhat tests (every rule + attack cases + invariant)
+test/Voting.test.js            29 contract tests (every rule + attack cases + invariant)
+test/Voting.random.test.js     11 contract tests (5 seeded random elections + edge cases)
+test/frontend-lib.test.js      16 tests for the page's commitment, storage and error helpers
+e2e/                           23 Playwright browser tests (election, recovery, wallet)
+scripts/perf.js                off-chain, audit and gas measurements
+scripts/validate.js            runs every check and saves the output as evidence
+docs/m5/                       M5 results and evidence
 scripts/deploy.js              deploys a demo election, writes address+ABI+tree for the UI
 frontend/                      React + Vite + ethers.js single-page app
 ```
@@ -30,10 +37,17 @@ npm run setup           # installs root (Hardhat) and frontend dependencies
 ### Run the tests
 
 ```bash
-npm test                # 29 tests
+npm test                # 56 tests: contract and frontend helpers
+npm run coverage        # same tests + Solidity coverage
 npm run gas             # same tests + gas usage table per function
 npm run bench           # mapping vs Merkle gas table; also writes docs/gas-merkle-vs-mapping.md
+npm run perf            # tree, audit and candidate-count measurements; writes docs/m5/performance.md
+npm run e2e:install     # once: downloads Chromium for the browser tests
+npm run e2e             # 23 browser tests; starts its own chain and page
+npm run validate        # test, coverage, bench, perf and e2e; saves output in docs/m5/evidence/
 ```
+
+The browser tests need ports 8545 and 5173, so stop a running chain, page or Docker setup first.
 
 ### Run with Docker (one command)
 
@@ -125,6 +139,16 @@ errors into plain-English messages.
 - the M2 invariant `sum(votes) == reveals ≤ commits ≤ registered voters`, checked after each step
 - hash compatibility: contract hash == the frontend's (ethers) hash
 - Merkle whitelist: empty proof, copied proof, tampered proof, another voter's proof, a proof from a different election, a 256-entry tree, and JS/contract proof compatibility
+
+`test/Voting.random.test.js` runs five elections with 20–60 voters in random order, including
+double votes, false reveals and missing reveals. The seeds are fixed, so every run is the same.
+It also covers copied commitments, a commit that runs out of gas, and single-voter and empty elections.
+
+`test/frontend-lib.test.js` covers the hash, secret files, stored secrets and error messages.
+
+`e2e/` drives the real page in Chromium against a local chain: full election, rejected votes,
+lost and wrong secret files, a closed tab, an unreachable node, and a simulated wallet. The
+real MetaMask extension is checked by hand: [docs/metamask-test.md](docs/metamask-test.md).
 
 ## Limitations
 

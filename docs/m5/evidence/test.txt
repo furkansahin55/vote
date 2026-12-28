@@ -1,0 +1,100 @@
+
+> sealed-vote@1.0.0 test
+> hardhat test
+
+
+Compiled 2 Solidity files with solc 0.8.28 (evm target: cancun)
+
+Running Solidity tests
+
+
+Running Mocha tests
+
+
+  frontend/lib/commitment
+    ✔ computes the same commitment as the contract
+    ✔ creates a different 32-byte secret every time
+    parseBallotFile
+      ✔ accepts a valid file, whatever the address case
+      ✔ rejects a file for another election or another voter
+      ✔ rejects a missing or short secret and a candidate that is not a number
+      ✔ D1: rejects text that is not JSON and JSON that is not an object
+      ✔ D1: rejects a candidate that is not a non-negative integer
+
+  frontend/lib/commitment: stored ballots
+    ✔ D3: the draft on the chain is saved, whichever attempt it was
+    ✔ D3: a rejected attempt does not replace the saved ballot
+    ✔ D2: a saved ballot that does not match the sealed vote counts as missing
+
+  frontend/lib/errors
+    ✔ explains every custom error of the contract in plain words
+    ✔ finds revert data nested inside a wallet error
+    ✔ recognises a transaction cancelled in the wallet
+    ✔ explains nonce errors after a chain restart
+    ✔ explains an unreachable node
+    ✔ D4: explains an address without a contract
+
+  Voting: randomised elections
+        seed 1: voters=20 candidates=5 commits=15 reveals=11 result=[2, 3, 4, 0, 2]
+    ✔ seed 1: tally and invariant hold in random order (202ms)
+        seed 2: voters=33 candidates=5 commits=26 reveals=23 result=[5, 4, 5, 1, 8]
+    ✔ seed 2: tally and invariant hold in random order (218ms)
+        seed 3: voters=21 candidates=5 commits=19 reveals=13 result=[3, 1, 1, 3, 5]
+    ✔ seed 3: tally and invariant hold in random order (138ms)
+        seed 4: voters=33 candidates=6 commits=27 reveals=18 result=[5, 2, 4, 0, 4, 3]
+    ✔ seed 4: tally and invariant hold in random order (203ms)
+        seed 5: voters=51 candidates=5 commits=39 reveals=32 result=[5, 6, 7, 8, 6]
+    ✔ seed 5: tally and invariant hold in random order (291ms)
+
+  Voting: extra edge cases
+    ✔ a copied commitment is stored but can never be revealed
+    ✔ a commit that runs out of gas stores nothing and can be repeated
+    ✔ an election with a single voter works with an empty proof
+    ✔ an election without any commit finishes with zero votes
+    ✔ the admin cannot vote when not on the voter list
+    ✔ anyone can read the results during Reveal and Finished
+
+  Voting
+    deployment
+      ✔ stores candidates, whitelist and starts in Commit
+      ✔ rejects fewer than two candidates
+      ✔ buildVoterTree rejects duplicates, the zero address and an empty list
+      ✔ rejects an empty voter list in the constructor
+    full election (M1 demo scenario)
+      ✔ 3 voters commit, nothing visible, all reveal, results correct
+      ✔ counts only revealed votes and reports the unrevealed ones
+    commit rules
+      ✔ rejects an unregistered address
+      ✔ rejects a second commit (double vote)
+      ✔ rejects an empty commitment
+      ✔ rejects commits after the Commit phase
+      ✔ emits VoteCommitted with only the hash
+    reveal rules
+      ✔ rejects reveal during the Commit phase
+      ✔ rejects a wrong secret
+      ✔ rejects revealing a different candidate than committed
+      ✔ rejects copying another voter's reveal (address is in the hash)
+      ✔ rejects a second reveal
+      ✔ rejects reveal from someone who never committed
+      ✔ rejects an out-of-range candidate index
+      ✔ rejects reveals after the election is finished
+    phase control
+      ✔ only the admin can change phases
+      ✔ phases only move forward
+    hash compatibility
+      ✔ contract hash equals the off-chain (frontend) hash
+    merkle whitelist
+      ✔ rejects an outsider with an empty proof
+      ✔ rejects an outsider using voter 1's valid proof
+      ✔ rejects voter 1 with a tampered proof
+      ✔ rejects voter 1 with voter 2's proof
+      ✔ rejects voter 1 with a proof from a different election's tree
+      ✔ lets voter 1 commit on a 256-entry tree (385ms)
+      ✔ JS tree proofs match the contract for every fixture leaf
+
+
+  56 passing (2s)
+
+
+56 passing (56 mocha)
+
