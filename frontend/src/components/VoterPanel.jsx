@@ -4,14 +4,18 @@ import {
   computeCommitment,
   downloadBallot,
   newSecret,
+  opensCommitment,
   parseBallotFile,
+  restoreBallot,
   saveBallot,
+  savePendingBallot,
 } from "../lib/commitment.js";
 import { proofFor } from "../lib/merkle.js";
 
 export default function VoterPanel({ election, account, me, ballot, setBallot, busy, send, setNotice }) {
   const [choice, setChoice] = useState(null);
   const { phase, candidates } = election;
+  const chosenName = ballot && candidates[ballot.candidate];
 
   if (!me) return <section className="card"><p className="muted">Loading your ballot…</p></section>;
 
@@ -27,16 +31,15 @@ export default function VoterPanel({ election, account, me, ballot, setBallot, b
       secret,
       commitment,
     };
+    // Saved before sending: the tab may be closed before the transaction is mined.
+    savePendingBallot(deployment.chainId, deployment.address, account, draft);
     const ok = await send(
       "commit",
       "Your vote is sealed. Only its hash is on the chain. Keep your secret file safe.",
       (c) => c.commitVote(commitment, proofFor(account)),
     );
-    // Store only after the contract accepted it, so a rejected attempt
-    // never overwrites a valid saved secret.
     if (ok) {
-      saveBallot(deployment.chainId, deployment.address, account, draft);
-      setBallot(draft);
+      setBallot(restoreBallot(deployment.chainId, deployment.address, account, commitment) ?? draft);
     }
   }
 
@@ -52,8 +55,12 @@ export default function VoterPanel({ election, account, me, ballot, setBallot, b
     if (!file) return;
     try {
       const b = parseBallotFile(await file.text(), { contract: deployment.address, voter: account });
-      saveBallot(deployment.chainId, deployment.address, account, b);
-      setBallot(b);
+      if (!opensCommitment(b, me.commitment, account)) {
+        throw new Error("This secret does not match your sealed vote.");
+      }
+      const restored = { ...b, candidateName: candidates[b.candidate], commitment: me.commitment };
+      saveBallot(deployment.chainId, deployment.address, account, restored);
+      setBallot(restored);
       setNotice({ kind: "ok", text: "Secret file loaded." });
     } catch (err) {
       setNotice({ kind: "error", text: err.message });
@@ -106,7 +113,7 @@ export default function VoterPanel({ election, account, me, ballot, setBallot, b
           {ballot ? (
             <>
               <p>
-                Your choice (stored only in this browser): <strong>{ballot.candidateName}</strong>
+                Your choice (stored only in this browser): <strong>{chosenName}</strong>
               </p>
               <button className="secondary" onClick={() => downloadBallot(ballot)}>
                 Download secret file
@@ -129,7 +136,7 @@ export default function VoterPanel({ election, account, me, ballot, setBallot, b
           {ballot ? (
             <>
               <p>
-                Reveal your vote for <strong>{ballot.candidateName}</strong>. The contract re-computes the
+                Reveal your vote for <strong>{chosenName}</strong>. The contract re-computes the
                 hash and counts the vote only if it matches.
               </p>
               <button disabled={!!busy} onClick={() => reveal()}>
@@ -150,7 +157,7 @@ export default function VoterPanel({ election, account, me, ballot, setBallot, b
 
       {phase >= 1 && me.revealed && (
         <p className="ok-text">
-          ✓ Your vote{ballot ? ` for ${ballot.candidateName}` : ""} was revealed and counted.
+          ✓ Your vote{ballot ? ` for ${chosenName}` : ""} was revealed and counted.
         </p>
       )}
 

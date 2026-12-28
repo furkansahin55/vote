@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   connectedWalletSigner,
   deployment,
@@ -12,7 +12,7 @@ import {
   writeContract,
 } from "./lib/chain.js";
 import { explainError } from "./lib/errors.js";
-import { loadBallot } from "./lib/commitment.js";
+import { opensCommitment, restoreBallot } from "./lib/commitment.js";
 import { proofFor, voterTree } from "./lib/merkle.js";
 import Header from "./components/Header.jsx";
 import PhaseTrack from "./components/PhaseTrack.jsx";
@@ -84,13 +84,30 @@ export default function App() {
   const [notice, setNotice] = useState(null);
   const [wrongNetwork, setWrongNetwork] = useState(false);
 
+  // Must stay above the refresh effect, which reads the ref.
+  const shownAccount = useRef(null);
+  useEffect(() => {
+    shownAccount.current = account;
+    setMe(null);
+    setBallot(null);
+  }, [account]);
+
   const refresh = useCallback(async () => {
     try {
-      setElection(await loadElection());
+      const nextElection = await loadElection();
+      const nextMe = account ? await loadMe(account) : null;
+      if (shownAccount.current !== account) return;
+
+      setElection(nextElection);
       setLoadError(null);
-      if (account) setMe(await loadMe(account));
+      setMe(nextMe);
+      // Without browser storage, the ballot in memory is the only copy.
+      const stored = nextMe?.committed
+        ? restoreBallot(deployment.chainId, deployment.address, account, nextMe.commitment)
+        : null;
+      setBallot((b) => stored ?? (nextMe && opensCommitment(b, nextMe.commitment, account) ? b : null));
     } catch (e) {
-      setLoadError(explainError(e, iface));
+      if (shownAccount.current === account) setLoadError(explainError(e, iface));
     }
   }, [account]);
 
@@ -108,9 +125,7 @@ export default function App() {
     if (IS_LOCAL_CHAIN) localAccounts().then(setLocals).catch(() => setLocals([]));
   }, []);
 
-  // Restore this voter's saved secret when the account or mode changes.
   useEffect(() => {
-    setBallot(account ? loadBallot(deployment.chainId, deployment.address, account) : null);
     setNotice(null);
   }, [account, mode]);
 
@@ -134,16 +149,8 @@ export default function App() {
     const onChainChanged = async (chainId) => {
       const s = await connectedWalletSigner(account);
       setSigner(s);
-      if (Number(chainId) === deployment.chainId) {
-        setWrongNetwork(false);
-        setNotice(null);
-      } else {
-        setWrongNetwork(true);
-        setNotice({
-          kind: "error",
-          text: `Your wallet is on a different network. Switch to chain ${deployment.chainId} or reconnect.`,
-        });
-      }
+      setWrongNetwork(Number(chainId) !== deployment.chainId);
+      setNotice(null);
     };
     window.ethereum.on("chainChanged", onChainChanged);
     return () => window.ethereum.removeListener("chainChanged", onChainChanged);
@@ -163,29 +170,26 @@ export default function App() {
 
   async function connectLocal(address) {
     if (!address) return disconnect();
-    setSigner(await localSigner(address));
-    setAccount(address);
-    setMode("local");
-    setWrongNetwork(false);
+    try {
+      setSigner(await localSigner(address));
+      setAccount(address);
+      setMode("local");
+      setWrongNetwork(false);
+    } catch (e) {
+      setNotice({ kind: "error", text: explainError(e, iface) });
+    }
   }
 
   function disconnect() {
     setSigner(null);
     setAccount(null);
     setMode(null);
-    setMe(null);
     setWrongNetwork(false);
   }
 
   /** Send a transaction, wait for it, report the outcome in plain words. */
   async function send(label, successText, fn) {
-    if (wrongNetwork) {
-      setNotice({
-        kind: "error",
-        text: `Your wallet is on a different network. Switch to chain ${deployment.chainId} or reconnect.`,
-      });
-      return false;
-    }
+    if (wrongNetwork) return false;
     setBusy(label);
     setNotice(null);
     try {
@@ -251,6 +255,12 @@ export default function App() {
             </dl>
           </section>
 
+          {wrongNetwork && (
+            <div className="notice span-2 error" role="alert">
+              Your wallet is on a different network. Switch to chain {deployment.chainId} or reconnect.
+            </div>
+          )}
+
           {notice && (
             <div className={`notice span-2 ${notice.kind}`} role="status">
               {notice.text}
@@ -269,7 +279,9 @@ export default function App() {
                   account={account}
                   me={me}
                   ballot={ballot}
-                  setBallot={setBallot}
+                  setBallot={(b) => {
+                    if (shownAccount.current === account) setBallot(b);
+                  }}
                   busy={busy}
                   send={send}
                   setNotice={setNotice}

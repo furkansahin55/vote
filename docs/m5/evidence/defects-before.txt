@@ -1,0 +1,231 @@
+
+> sealed-vote@1.0.0 e2e
+> playwright test --trace off
+
+
+Running 23 tests using 1 worker
+
+  ok  1 [chromium] › e2e\election.spec.js:9:1 › full election: commit, reveal, finish, correct result and audit trail (4.0s)
+  ok  2 [chromium] › e2e\election.spec.js:31:1 › an address outside the voter list is rejected (915ms)
+  ok  3 [chromium] › e2e\election.spec.js:38:1 › a second vote is rejected (1.1s)
+  ok  4 [chromium] › e2e\election.spec.js:45:1 › a reveal with a wrong secret is rejected, the right one still counts (1.3s)
+  ok  5 [chromium] › e2e\election.spec.js:55:1 › a selected candidate does not carry over to another account (M3 bug) (570ms)
+  ok  6 [chromium] › e2e\election.spec.js:63:1 › a vote that is not revealed is reported as not counted (2.1s)
+  ok  7 [chromium] › e2e\election.spec.js:74:1 › an observer without an account sees results and audit trail (1.7s)
+  ok  8 [chromium] › e2e\recovery.spec.js:30:1 › a lost secret is restored from the downloaded file and the vote counts (1.8s)
+  ok  9 [chromium] › e2e\recovery.spec.js:38:1 › a secret file for another voter or another election is rejected (1.5s)
+  ok 10 [chromium] › e2e\recovery.spec.js:47:1 › an unreachable node is explained when a voter sends a vote (491ms)
+  x  11 [chromium] › e2e\recovery.spec.js:56:1 › D1: a file that is not a secret file gets one clear message (6.1s)
+  x  12 [chromium] › e2e\recovery.spec.js:64:1 › D2: a file with a wrong secret is refused and the right file still works (7.2s)
+  x  13 [chromium] › e2e\recovery.spec.js:76:1 › D2: a saved secret that does not match the sealed vote counts as missing (6.1s)
+  x  14 [chromium] › e2e\recovery.spec.js:94:1 › D3: the secret survives closing the tab while the commit is pending (6.3s)
+  ok 15 [chromium] › e2e\recovery.spec.js:118:1 › D3: a rejected attempt never replaces the saved secret (1.8s)
+  x  16 [chromium] › e2e\recovery.spec.js:130:1 › D4: a chain without the contract asks for a new deployment (5.3s)
+[WebServer] 10:59:07 [vite] (client) [Unhandled rejection] TypeError: Failed to fetch
+[WebServer]  > FetchRequest.getUrl node_modules/ethers/lib.esm/utils/geturl-browser.js:33:25
+[WebServer]  > #send node_modules/ethers/lib.esm/utils/fetch.js:458:32
+[WebServer]  > FetchRequest.send node_modules/ethers/lib.esm/utils/fetch.js:508:26
+[WebServer]  > JsonRpcProvider._send node_modules/ethers/lib.esm/providers/provider-jsonrpc.js:910:39
+[WebServer]  > node_modules/ethers/lib.esm/providers/provider-jsonrpc.js:277:50
+[WebServer]  > node_modules/ethers/lib.esm/providers/provider-jsonrpc.js:312:19
+[WebServer] 
+  x  17 [chromium] › e2e\recovery.spec.js:138:1 › D6: selecting an account while the node is down shows a message (5.5s)
+  ok 18 [chromium] › e2e\wallet.spec.js:19:1 › a voter connects a wallet and commits (875ms)
+  ok 19 [chromium] › e2e\wallet.spec.js:25:1 › a transaction cancelled in the wallet is explained and can be repeated (516ms)
+  ok 20 [chromium] › e2e\wallet.spec.js:34:1 › a nonce error after a chain restart is explained (471ms)
+  ok 21 [chromium] › e2e\wallet.spec.js:40:1 › a wrong network blocks transactions until the wallet switches back (618ms)
+  ok 22 [chromium] › e2e\wallet.spec.js:54:1 › the page follows an account switch without a new connection prompt (536ms)
+  x  23 [chromium] › e2e\wallet.spec.js:62:1 › D5: the network warning stays after an account switch (6.0s)
+
+
+  1) [chromium] › e2e\recovery.spec.js:56:1 › D1: a file that is not a secret file gets one clear message 
+
+    Error: not json
+
+    expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('.notice')
+    Expected: "This file is not a vote secret file."
+    Received: "Unexpected token 'o', \"not json\" is not valid JSON"
+    Timeout:  5000ms
+
+    Call log:
+      - not json locator('.notice') with timeout 5000ms
+      - waiting for locator('.notice')
+        14 × locator resolved to <div role="status" class="notice span-2 error">Unexpected token 'o', "not json" is not valid JSON</div>
+           - unexpected value "Unexpected token 'o', "not json" is not valid JSON"
+
+
+      58 |   for (const content of ["not json", "null", "[]", '{"candidate":-1,"secret":"' + WRONG_SECRET + '"}']) {
+      59 |     await upload(page, content);
+    > 60 |     await expect(notice(page), content).toHaveText(NOT_A_SECRET_FILE);
+         |                                         ^
+      61 |   }
+      62 | });
+      63 |
+        at .\e2e\recovery.spec.js:60:41
+
+    Error Context: test-results\recovery-D1-a-file-that-is-5a318-file-gets-one-clear-message-chromium\error-context.md
+
+  2) [chromium] › e2e\recovery.spec.js:64:1 › D2: a file with a wrong secret is refused and the right file still works 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('.notice')
+    Expected: "This secret does not match your sealed vote."
+    Received: "Secret file loaded."
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" locator('.notice') with timeout 5000ms
+      - waiting for locator('.notice')
+        14 × locator resolved to <div role="status" class="notice span-2 ok">Secret file loaded.</div>
+           - unexpected value "Secret file loaded."
+
+
+      65 |   const file = await loseSecret(page);
+      66 |   await upload(page, { ...file, secret: WRONG_SECRET });
+    > 67 |   await expect(notice(page)).toHaveText("This secret does not match your sealed vote.");
+         |                              ^
+      68 |   await expect(page.locator("input[type=file]")).toBeAttached();
+      69 |
+      70 |   // The page must not trust the name in the file.
+        at .\e2e\recovery.spec.js:67:30
+
+    Error Context: test-results\recovery-D2-a-file-with-a--add9a--the-right-file-still-works-chromium\error-context.md
+
+  3) [chromium] › e2e\recovery.spec.js:76:1 › D2: a saved secret that does not match the sealed vote counts as missing 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('This browser does not have your secret.')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('This browser does not have your secret.') with timeout 5000ms
+      - waiting for getByText('This browser does not have your secret.')
+
+
+      86 |   await page.reload();
+      87 |   await actAs(page, "Voter 1");
+    > 88 |   await expect(page.getByText("This browser does not have your secret.")).toBeVisible();
+         |                                                                           ^
+      89 |   await upload(page, file);
+      90 |   await expect(notice(page)).toContainText("Secret file loaded.");
+      91 |   await revealAs(page, "Voter 1");
+        at .\e2e\recovery.spec.js:88:75
+
+    Error Context: test-results\recovery-D2-a-saved-secret-1018f-aled-vote-counts-as-missing-chromium\error-context.md
+
+  4) [chromium] › e2e\recovery.spec.js:94:1 › D3: the secret survives closing the tab while the commit is pending 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('Your choice (stored only in this browser): Bob')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('Your choice (stored only in this browser): Bob') with timeout 5000ms
+      - waiting for getByText('Your choice (stored only in this browser): Bob')
+
+
+      111 |   await actAs(reopened, "Voter 1");
+      112 |   await expect(reopened.getByText("✓ Your vote is sealed.")).toBeVisible();
+    > 113 |   await expect(reopened.getByText("Your choice (stored only in this browser): Bob")).toBeVisible();
+          |                                                                                      ^
+      114 |   await startReveal(reopened);
+      115 |   await revealAs(reopened, "Voter 1");
+      116 | });
+        at .\e2e\recovery.spec.js:113:86
+
+    Error Context: test-results\recovery-D3-the-secret-sur-5282f-while-the-commit-is-pending-chromium\error-context.md
+
+  5) [chromium] › e2e\recovery.spec.js:130:1 › D4: a chain without the contract asks for a new deployment 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.notice')
+    Expected substring: "No election found at this address. Run npm run deploy again."
+    Received string:    "could not decode result data"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" locator('.notice') with timeout 5000ms
+      - waiting for locator('.notice')
+        12 × locator resolved to <div role="alert" class="notice error">could not decode result data</div>
+           - unexpected value "could not decode result data"
+
+
+      133 |   await rpc("hardhat_setCode", [address, "0x"]);
+      134 |   await page.reload();
+    > 135 |   await expect(notice(page)).toContainText("No election found at this address. Run npm run deploy again.");
+          |                              ^
+      136 | });
+      137 |
+      138 | test("D6: selecting an account while the node is down shows a message", async ({ page }) => {
+        at .\e2e\recovery.spec.js:135:30
+
+    Error Context: test-results\recovery-D4-a-chain-withou-45838-t-asks-for-a-new-deployment-chromium\error-context.md
+
+  6) [chromium] › e2e\recovery.spec.js:138:1 › D6: selecting an account while the node is down shows a message 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.notice')
+    Expected substring: "Cannot reach the blockchain node"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" locator('.notice') with timeout 5000ms
+      - waiting for locator('.notice')
+
+
+      141 |   await page.route(/:8545/, (route) => route.abort());
+      142 |   await page.getByLabel("Local test account").selectOption({ index: 2 });
+    > 143 |   await expect(notice(page)).toContainText("Cannot reach the blockchain node");
+          |                              ^
+      144 | });
+      145 |
+        at .\e2e\recovery.spec.js:143:30
+
+    Error Context: test-results\recovery-D6-selecting-an-a-c0fd2-ode-is-down-shows-a-message-chromium\error-context.md
+
+  7) [chromium] › e2e\wallet.spec.js:62:1 › D5: the network warning stays after an account switch ──
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.notice')
+    Expected substring: "Your wallet is on a different network"
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toContainText" locator('.notice') with timeout 5000ms
+      - waiting for locator('.notice')
+
+
+      67 |   await expect(page.getByRole("radio", { name: "Bob" })).toBeVisible();
+      68 |   await page.waitForTimeout(500); // D5 cleared the warning just after the switch
+    > 69 |   await expect(notice(page)).toContainText(WRONG_NETWORK);
+         |                              ^
+      70 |
+      71 |   await switchNetwork(page, "0x7a69");
+      72 |   await expect(notice(page)).toHaveCount(0);
+        at .\e2e\wallet.spec.js:69:30
+
+    Error Context: test-results\wallet-D5-the-network-warning-stays-after-an-account-switch-chromium\error-context.md
+
+  7 failed
+    [chromium] › e2e\recovery.spec.js:56:1 › D1: a file that is not a secret file gets one clear message 
+    [chromium] › e2e\recovery.spec.js:64:1 › D2: a file with a wrong secret is refused and the right file still works 
+    [chromium] › e2e\recovery.spec.js:76:1 › D2: a saved secret that does not match the sealed vote counts as missing 
+    [chromium] › e2e\recovery.spec.js:94:1 › D3: the secret survives closing the tab while the commit is pending 
+    [chromium] › e2e\recovery.spec.js:130:1 › D4: a chain without the contract asks for a new deployment 
+    [chromium] › e2e\recovery.spec.js:138:1 › D6: selecting an account while the node is down shows a message 
+    [chromium] › e2e\wallet.spec.js:62:1 › D5: the network warning stays after an account switch ───
+  16 passed (1.2m)

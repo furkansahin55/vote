@@ -55,5 +55,9 @@ export function explainError(err, iface) {
   if (err?.code === "NETWORK_ERROR" || /failed to fetch|ECONNREFUSED/i.test(err?.message ?? "")) {
     return "Cannot reach the blockchain node. Is `npx hardhat node` running?";
   }
+  // Nodes answer 0x when the address has no contract.
+  if (err?.code === "BAD_DATA" && err?.value === "0x") {
+    return "No election found at this address. Run npm run deploy again.";
+  }
   return err?.shortMessage ?? err?.message ?? String(err);
 }
